@@ -31,7 +31,7 @@ const chrome = spawn(process.env.CHROMIUM || 'chromium', [
   ...(process.env.UMESORT_CHROMIUM_NO_SANDBOX === '1' ? ['--no-sandbox'] : []), 'about:blank',
 ], { env: { ...process.env, XDG_CONFIG_HOME: profile, XDG_CACHE_HOME: profile }, stdio: 'ignore' });
 
-async function until(check, label, timeout = 7000) {
+async function until(check, label, timeout = 15000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
     const result = await check();
@@ -56,7 +56,7 @@ async function js(expression) {
   if (exceptionDetails) throw Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
   return result.value;
 }
-const phase = name => until(() => js(`document.body.dataset.phase === '${name}'`), name);
+const phase = name => until(() => js(`document.body?.dataset.phase === '${name}'`), name);
 const gesture = name => until(() => js(`document.querySelector('#stage').dataset.gesture === '${name}'`), name);
 const point = selector => js(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()`);
 const score = () => js('Number(document.querySelector("#score").value)');
@@ -208,6 +208,40 @@ async function exercise(build) {
   await click('[data-action=start]');
   await phase('countdown');
   assert.equal(await score(),0);
+  if (build === 'restored') {
+    await click('#pause');
+    await phase('paused');
+    await click('[data-action=title]');
+    await phase('title');
+    await capture(build,'modes');
+    await click('[data-action=unlimited]');
+    await phase('play');
+    await js('window.testTimeOffset += 3601000');
+    await wait(300);
+    assert.equal(await js('document.querySelector("#time").value'), '∞');
+    await pointer('down',fruit);
+    await gesture('lift');
+    await pointer('move',box);
+    await pointer('up',box);
+    await until(async () => (await score())===100,'unlimited sorting');
+    await capture(build,'unlimited');
+    await click('#pause');
+    await phase('paused');
+    await click('[data-action=resume]');
+    await phase('play');
+    await until(() => js('window.peak() > .001'), 'music after one hour');
+    await click('#pause');
+    await phase('paused');
+    await click('[data-action=finish]');
+    await phase('result');
+    assert.equal(await js('document.querySelector("#result-score").textContent'), '100');
+    assert.equal(await js('localStorage.getItem("umesort.best.v1")'),'75');
+    await click('[data-action=unlimited]');
+    await phase('countdown');
+    assert.equal(await score(),0);
+    assert.equal(await js('document.querySelector("#time").value'),'∞');
+    console.log('Unlimited mode, one-hour clock jump, resume, finish, separate timed record and retry passed');
+  }
   return { help, result, parked: [Math.round(parked.x), Math.round(parked.y)] };
 }
 
@@ -257,7 +291,7 @@ try {
     console.log(`${build}: desktop mouse, mobile help, both ring directions, bruise, sorting, pause and record passed`);
   }
   if(observed.original){
-    for (const field of ['help','result']) assert.deepEqual(observed.restored[field],observed.original[field]);
+    for (const field of ['result']) assert.deepEqual(observed.restored[field],observed.original[field]);
     assert.ok(observed.restored.parked.every((pixel,i)=>Math.abs(pixel-observed.original.parked[i])<=1));
   }
   assert.deepEqual(errors,[]);

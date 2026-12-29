@@ -25,6 +25,9 @@ try {
 function runGame() {
   let phase = `title`,
     resumePhase = `play`,
+    unlimited = false,
+    playStart = 0,
+    pausedAt = 0,
     deadline = 0,
     remaining = 3e4,
     round = newRound(),
@@ -37,7 +40,7 @@ function runGame() {
     noticeUntil = 0,
     worldX = new Vector3(1, 0, 0),
     worldY = new Vector3(0, 1, 0);
-  const sound = createAudio(document.querySelector("#sound"), () => 30000 + performance.now() - deadline);
+  const sound = createAudio(document.querySelector("#sound"), () => performance.now() - playStart);
   view.renderer.domElement.addEventListener(`webglcontextlost`, (t) => {
     t.preventDefault();
     (phase === `play` || phase === `countdown`) && pauseGame();
@@ -52,19 +55,22 @@ function runGame() {
     return `<button class="action${n ? ` primary` : ``}" data-action="${t}">${e}</button>`;
   }
   function setPhase(t) {
-    if (t === "play") sound.play(30000 + performance.now() - deadline);
+    if (t === "play") sound.play(performance.now() - playStart, unlimited);
     else sound.stop();
+    timeOutput.previousElementSibling.textContent = unlimited ? "無制限" : "残り";
+    timeBar.hidden = unlimited;
     phase = t;
     document.body.dataset.phase = t;
     pauseButton.disabled = t !== `play` && t !== `countdown`;
   }
   function showTitle() {
+    unlimited = false;
     setPhase(`title`);
     updateHud(3e4);
     panel(
-      `<h1><span>梅しごと</span>UmeSort</h1><p>完熟の南高梅を、30秒で選果。</p>
-      <div class="record">ハイスコア　${guestRecord ?? `―`}</div>
-      <div class="actions">${button(`選果をはじめる`, `start`, !0)}${button(`遊び方`, `help`)}</div>`,
+      `<h1><span>梅しごと</span>UmeSort</h1><p>完熟の南高梅を、傷つけずに選果。</p>
+      <div class="record">30秒のハイスコア　${guestRecord ?? `―`}</div>
+      <div class="actions">${button("30秒モード", "start", true)}${button("無制限モード", "unlimited")}${button(`遊び方`, `help`)}</div>`,
       !0,
     );
   }
@@ -75,7 +81,8 @@ function runGame() {
         <h2>梅の選果とは</h2>
         <p>収穫した梅を、大きさや品質ごとに仕分ける作業のことです。</p>
         <p>梅の大きさを測る道具の一つに、直径の異なる輪を使った「選果リング」があります。</p>
-        <p>あなたも梅農家になって、完熟した南高梅を傷つけないように、30秒間でできるだけ多くの梅を仕分けましょう！</p>
+        <p>あなたも梅農家になって、完熟した南高梅を傷つけないように、できるだけ多くの梅を仕分けましょう！</p>
+        <p>30秒モードではハイスコアに挑戦できます。無制限モードでは時間を気にせず遊べます。一時停止から「終了して結果を見る」を選ぶと、選果数や正答率を確認できます。</p>
       </section>
       <section>
         <h2>遊び方</h2>
@@ -108,13 +115,14 @@ function runGame() {
   function updateHud(e) {
     let t = Math.min(1, Math.max(0, e / 3e4)),
       n = String(round.score),
-      r = (Math.ceil(Math.max(0, e) / 100) / 10).toFixed(1);
+      r = unlimited ? "∞" : (Math.ceil(Math.max(0, e) / 100) / 10).toFixed(1);
     scoreOutput.value !== n && (scoreOutput.value = n);
     timeOutput.value !== r && (timeOutput.value = r);
-    timeOutput.classList.toggle(`urgent`, e > 0 && e < 6e3);
+    timeOutput.classList.toggle(`urgent`, !unlimited && e > 0 && e < 6e3);
     timeBar.style.transform = `scaleX(${t})`;
   }
-  function start() {
+  function start(endless = false) {
+    unlimited = endless;
     sound.unlock();
     let e = performance.now();
     cancelDrag();
@@ -134,17 +142,20 @@ function runGame() {
   function pauseGame() {
     (phase === `play` || phase === `countdown`) &&
       ((resumePhase = phase),
-      (remaining = Math.max(0, deadline - performance.now())),
+      (pausedAt = performance.now()),
+      (remaining = Math.max(0, deadline - pausedAt)),
       cancelDrag(),
       drop && ((drop = null), spawn(performance.now())),
       setPhase(`paused`),
       panel(
-        `<h2>一時停止</h2><div class="actions">${button(`つづける`, `resume`, !0)}${button(`タイトルへ戻る`, `title`)}</div>`,
+        `<h2>一時停止</h2><div class="actions">${button(`つづける`, `resume`, !0)}${unlimited && resumePhase === "play" ? button("終了して結果を見る", "finish") : ""}${button(`タイトルへ戻る`, `title`)}</div>`,
       ));
   }
   function resume() {
     sound.unlock();
-    deadline = performance.now() + remaining;
+    const now = performance.now();
+    if (resumePhase === "play") playStart += now - pausedAt;
+    deadline = now + remaining;
     setPhase(resumePhase);
     resumePhase === `play`
       ? panel(``)
@@ -159,6 +170,12 @@ function runGame() {
     switch (e.target.closest(`button[data-action]`)?.dataset.action) {
       case `start`:
         start();
+        break;
+      case "unlimited":
+        start(true);
+        break;
+      case "finish":
+        finishRound();
         break;
       case `help`:
         showHelp();
@@ -321,11 +338,31 @@ function runGame() {
       cue(t ? `正解 +100` : `サイズ違い −100`, t ? `ok` : `bad`);
     }
   }
+  function finishRound() {
+    cancelDrag();
+    setPhase("result");
+    sound.effect("finish");
+    updateHud(0);
+    feedback.value = "";
+    if (!unlimited) {
+      guestRecord = Math.max(saveRecord(round.score), guestRecord ?? round.score);
+    }
+    const count = round.correct + round.wrong;
+    const accuracy = count ? `${Math.round(round.correct / count * 100)}%` : "―";
+    panel(`<h2>${unlimited ? "無制限モードの結果" : "選果結果"}</h2><dl class="stats">
+      <dt class="total">最終スコア</dt><dd class="total" id="result-score">${round.score}</dd>
+      <dt>選果数</dt><dd>${count}</dd><dt>正解</dt><dd>${round.correct}</dd>
+      <dt>不正解</dt><dd>${round.wrong}</dd><dt>正答率</dt><dd>${accuracy}</dd>
+      <dt>打ち身</dt><dd>${round.bruised}</dd>
+      ${unlimited ? "" : `<dt>ハイスコア</dt><dd>${guestRecord}</dd>`}</dl>
+      <div class="actions">${button("もう一度", unlimited ? "unlimited" : "start", true)}${button("タイトルへ戻る", "title")}</div>`);
+  }
   function frame(t) {
     if ((requestAnimationFrame(frame), phase === `countdown`)) {
       let e = deadline - t;
       if (e <= 0) {
-        deadline += 3e4;
+        playStart = deadline;
+        deadline = unlimited ? Infinity : playStart + 30000;
         setPhase("play");
         sound.effect("begin");
         panel("");
@@ -340,27 +377,8 @@ function runGame() {
     }
     if (phase === `play`) {
       let e = deadline - t;
-      e <= 0
-        ? (function () {
-            cancelDrag();
-            setPhase(`result`);
-            sound.effect("finish");
-            updateHud(0);
-            feedback.value = ``;
-            guestRecord = Math.max(
-              saveRecord(round.score),
-              guestRecord ?? round.score,
-            );
-            let e = round.correct + round.wrong,
-              t = e ? `${Math.round((round.correct / e) * 100)}%` : `―`;
-            panel(`<h2>選果結果</h2><dl class="stats">
-      <dt class="total">最終スコア</dt><dd class="total" id="result-score">${round.score}</dd>
-      <dt>選果数</dt><dd>${e}</dd><dt>正解</dt><dd>${round.correct}</dd>
-      <dt>不正解</dt><dd>${round.wrong}</dd><dt>正答率</dt><dd>${t}</dd>
-      <dt>打ち身</dt><dd>${round.bruised}</dd><dt>ハイスコア</dt><dd>${guestRecord}</dd></dl>
-      <div class="actions">${button(`もう一度`, `start`, !0)}${button(`タイトルへ戻る`, `title`)}</div>`);
-          })()
-        : updateHud(e);
+      if (e <= 0) finishRound();
+      else updateHud(e);
     }
     sound.update();
     drag?.kind === `ring` && !drag.gripAimReady && placeRing(drag, t);

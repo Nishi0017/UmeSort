@@ -37,6 +37,7 @@ export function createAudio(button: HTMLButtonElement, elapsedMs: () => number) 
   let context: AudioContext | undefined;
   let muted = false;
   let playing = false;
+  let looping = false;
   let songStart = 0;
   let nextBar = 0;
   const voices = new Set<OscillatorNode>();
@@ -80,9 +81,9 @@ export function createAudio(button: HTMLButtonElement, elapsedMs: () => number) 
   function update() {
     if (!context || !playing || muted) return;
     const now = context.currentTime;
-    while (nextBar < bars.length && songStart + nextBar * 2.5 < now + .5) {
+    while ((looping || nextBar < bars.length) && songStart + nextBar * 2.5 < now + .5) {
       const start = songStart + nextBar * 2.5;
-      const [root, ...melody] = bars[nextBar++];
+      const [root, ...melody] = bars[nextBar++ % bars.length];
       melody.forEach((pitch, i) => {
         const at = start + i * .3125;
         if (at < now - .02) return;
@@ -101,10 +102,11 @@ export function createAudio(button: HTMLButtonElement, elapsedMs: () => number) 
     voices.clear();
   }
 
-  function play(elapsed: number) {
+  function play(elapsed: number, repeat = false) {
+    looping = repeat;
     playing = true;
     songStart = (context?.currentTime ?? 0) - elapsed / 1000;
-    nextBar = 0;
+    nextBar = Math.max(0, Math.floor(elapsed / 2500));
     update();
   }
 
@@ -126,7 +128,7 @@ export function createAudio(button: HTMLButtonElement, elapsedMs: () => number) 
     else {
       unlock();
       effect('ring');
-      if (playing) play(elapsedMs());
+      if (playing) play(elapsedMs(), looping);
     }
   });
   return { unlock, play, stop, effect, update };
