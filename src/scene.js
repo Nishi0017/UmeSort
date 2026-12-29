@@ -1,3 +1,4 @@
+import { makePile } from "./carton.js";
 import {
   MathUtils,
   CanvasTexture,
@@ -240,7 +241,7 @@ function makeScene(stage, labelLayer) {
       l.textContent = e;
       l.setAttribute(`aria-label`, `${e} 出荷箱`);
       labelLayer.append(l);
-      return { group: n, side: i, cut: o, label: l };
+      return { group: n, side: i, cut: o, label: l, pile: makePile(n, l, e) };
     }),
     gripWood = surfaceTexture(`wood`),
     rings = grades.map(({ name: e, max: n }, i) => {

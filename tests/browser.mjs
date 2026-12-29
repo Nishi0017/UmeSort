@@ -249,6 +249,17 @@ async function exercise(build) {
     await phase('countdown');
     assert.equal(await score(),0);
     assert.equal(await js('document.querySelector("#time").value'),'∞');
+    await phase('play');
+    const boxText = () => js('document.querySelector(".box-label:nth-child(4)").textContent');
+    assert.equal(await boxText(), '2L');
+    for (let i=1; i<=10; i++) {
+      await pointer('down',fruit);
+      await gesture('lift');
+      await pointer('move',box);
+      await pointer('up',box);
+      await until(async () => await boxText() === '2L ×' + i, 'box count ' + i);
+    }
+    await capture(build,'full-carton');
     console.log('Unlimited mode, one-hour clock jump, resume, finish, separate timed record and retry passed');
   }
   return { help, result, parked: [Math.round(parked.x), Math.round(parked.y)] };

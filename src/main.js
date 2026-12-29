@@ -64,6 +64,7 @@ function runGame() {
     pauseButton.disabled = t !== `play` && t !== `countdown`;
   }
   function showTitle() {
+    view.cartons.forEach(box => box.pile.clear());
     unlimited = false;
     setPhase(`title`);
     updateHud(3e4);
@@ -128,6 +129,7 @@ function runGame() {
     timeBar.style.transform = `scaleX(${t})`;
   }
   function start(endless = false) {
+    view.cartons.forEach(box => box.pile.clear());
     unlimited = endless;
     sound.unlock();
     let e = performance.now();
@@ -151,7 +153,7 @@ function runGame() {
       (pausedAt = performance.now()),
       (remaining = Math.max(0, deadline - pausedAt)),
       cancelDrag(),
-      drop && ((drop = null), spawn(performance.now())),
+      drop && (drop.land(), (drop = null), spawn(performance.now())),
       setPhase(`paused`),
       panel(
         `<h2>一時停止</h2><div class="actions">${button(`つづける`, `resume`, !0)}${unlimited && resumePhase === "play" ? button("終了して結果を見る", "finish") : ""}${button(`タイトルへ戻る`, `title`)}</div>`,
@@ -332,11 +334,12 @@ function runGame() {
       (placeFruit(drag, t.clientX, t.clientY), (a = drag.box));
     let c = a >= 0 ? fruit.mesh.position.clone() : null;
     if ((cancelDrag(), c)) {
-      let e = view.cartons[a].group.position;
+      const landing = view.cartons[a].pile.prepare();
       drop = {
         start: performance.now(),
         from: c,
-        to: new Vector3(e.x, 8, e.z),
+        ...landing,
+        scale: landing.diameter.divideScalar(fruit.shape.diameter),
       };
       fruit.mesh.position.copy(c);
       const t = sortFruit(round, fruit.shape.diameter, a);
@@ -414,8 +417,8 @@ ${count}個中${round.correct}個正解。打ち身は${round.bruised}個。
     if (drop) {
       let e = Math.min(1, (t - drop.start) / 320);
       fruit.mesh.position.lerpVectors(drop.from, drop.to, e * e);
-      fruit.mesh.scale.setScalar(1 - e * 0.42);
-      e >= 1 && ((drop = null), spawn(t));
+      fruit.mesh.scale.setScalar(1).lerp(drop.scale, e);
+      e >= 1 && (drop.land(), (drop = null), spawn(t));
     } else {
       let e = Math.min(1, Math.max(0, (t - born) / 200));
       fruit.mesh.scale.setScalar(0.72 + (1 - (1 - e) ** 3) * 0.28);
