@@ -247,11 +247,23 @@ function makeScene(stage, labelLayer) {
     rings = grades.map(({ name: e, max: n }, i) => {
       let { model: a, rim: o } = makeRing(n, gripWood);
       scene.add(a);
-      let s = document.createElement(`span`);
+      let s = document.createElement("canvas");
       s.className = `ring-label`;
       s.dataset.ring = String(i);
       s.setAttribute(`aria-label`, `${e} 選果リング 内径 ${n} mm`);
-      s.textContent = e;
+      // Draw the grip marking without a selectable text node for iOS Safari.
+      s.width = 75;
+      s.height = 81;
+      const ink = s.getContext("2d");
+      ink.scale(3, 3);
+      ink.font = "bold 11px Georgia, serif";
+      ink.textAlign = "center";
+      ink.textBaseline = "middle";
+      ink.fillStyle = "#fff3d5";
+      ink.shadowColor = "#26130a";
+      ink.shadowBlur = 6;
+      ink.shadowOffsetY = 3;
+      ink.fillText(e, 12.5, 14);
       labelLayer.append(s);
       return {
         model: a,

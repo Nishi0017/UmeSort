@@ -168,6 +168,18 @@ async function exercise(build) {
     await blocked(false);
     return p;
   }
+  if (build === 'restored') {
+    assert.ok(await js('document.querySelectorAll("canvas.ring-label").length === 6'));
+    await js('document.addEventListener("touchstart", e => window.gripPrevented = e.defaultPrevented, {once:true})');
+    const grip = await point(ring(5));
+    await pointer('down', grip);
+    await gesture('measure');
+    await wait(800);
+    assert.equal(await js('window.gripPrevented'), true);
+    assert.equal(await js('getSelection().toString()'), '');
+    await pointer('up', grip);
+    await wait(300);
+  }
   const originalGrip = await point(ring(5));
   for (const side of [-1,1]) {
     const p=await grab(5,side), target={...p,x:fruit.x-side*95};

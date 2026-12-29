@@ -433,6 +433,13 @@ ${count}個中${round.correct}個正解。打ち身は${round.bruised}個。
     view.contactShade.scale.setScalar(fruit.shape.diameter / 40);
     view.renderer.render(view.scene, view.camera);
   }
+  // Cancel WebKit's native long press only on the play surface.
+  // Pointer Events still drive dragging. Leave panel scrolling and buttons alone.
+  stage.addEventListener("touchstart", (event) => {
+    if (phase === "play" && event.cancelable && event.target instanceof HTMLCanvasElement) {
+      event.preventDefault();
+    }
+  }, { passive: false });
   stage.addEventListener(`pointerdown`, (t) => {
     if (
       !t.isPrimary ||
