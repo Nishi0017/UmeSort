@@ -500,3 +500,10 @@ button:disabled {
 .help-footer button {
   min-height: 44px;
 }
+.share {
+  display: grid;
+  place-items: center;
+  color: var(--paper);
+  text-decoration: none;
+  touch-action: manipulation;
+}

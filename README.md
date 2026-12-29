@@ -26,3 +26,7 @@ Vite の `base: './'` により、リポジトリ配下でもアセットを読�
 ## BGM・効果音
 
 `src/audio.ts` の楽曲と効果音は UmeSort 用に作成したオリジナルで、Web Audio API で合成します。外部の楽曲・録音・音源素材は使用していません。ゲームの公開にあたり音源の利用料や第三者へのクレジット表記は不要です。
+
+## SNSでの共有
+
+共有先は https://nishi0017.github.io/UmeSort/ です。公開先を変更した場合は `index.html` の canonical、og:url、og:image、twitter:image も更新してください。Xの投稿文には canonical のURLを使います。カード画像は `public/umesort.png` です。

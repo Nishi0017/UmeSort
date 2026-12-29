@@ -102,6 +102,12 @@ function runGame() {
         </tbody></table>
         <p>速さと正確さ、そして丁寧さで高得点を目指そう！</p>
       </section>
+      <section>
+        <h2>ゲームについて</h2>
+        <p>このゲームは梅の選果を題材にしています。実際の選果方法や出荷規格とは異なる場合があります。</p>
+        <p>ハイスコアと音声設定は、お使いのブラウザのローカルストレージに保存します。</p>
+        <p>結果画面の「Xで結果をシェア」を押すと、成績とゲームのURLを入れた投稿画面が開きます。投稿前に編集できます。</p>
+      </section>
     </div><div class="actions help-footer">${button(`戻る`, `title`, !0)}</div>`);
   }
   function spawn(e) {
@@ -355,7 +361,14 @@ function runGame() {
       <dt>不正解</dt><dd>${round.wrong}</dd><dt>正答率</dt><dd>${accuracy}</dd>
       <dt>打ち身</dt><dd>${round.bruised}</dd>
       ${unlimited ? "" : `<dt>ハイスコア</dt><dd>${guestRecord}</dd>`}</dl>
-      <div class="actions">${button("もう一度", unlimited ? "unlimited" : "start", true)}${button("タイトルへ戻る", "title")}</div>`);
+      <div class="actions">${button("もう一度", unlimited ? "unlimited" : "start", true)}<a class="action share" target="_blank" rel="noopener noreferrer">Xで結果をシェア</a>${button("タイトルへ戻る", "title")}</div>`);
+    const intent = new URL("https://twitter.com/intent/tweet");
+    intent.searchParams.set("text", `完熟梅の選果ゲーム「UmeSort」
+${unlimited ? "無制限" : "30秒"}モードで${round.score}点！
+${count}個中${round.correct}個正解。打ち身は${round.bruised}個。
+#UmeSort`);
+    intent.searchParams.set("url", document.querySelector('link[rel="canonical"]').href);
+    overlay.querySelector(".share").href = intent.href;
   }
   function frame(t) {
     if ((requestAnimationFrame(frame), phase === `countdown`)) {

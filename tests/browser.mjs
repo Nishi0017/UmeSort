@@ -89,6 +89,12 @@ async function open(build, width, height, mobile) {
   await phase('title');
   assert.ok(await js('!!document.querySelector("canvas[data-scene]")'));
 }
+async function checkShare(expected) {
+  const intent = new URL(await js('document.querySelector(".share").href'));
+  assert.equal(intent.origin + intent.pathname, 'https://twitter.com/intent/tweet');
+  assert.equal(intent.searchParams.get('url'), 'https://nishi0017.github.io/UmeSort/');
+  assert.ok(intent.searchParams.get('text').includes(expected));
+}
 async function exercise(build) {
   await open(build,1280,800,false);
   await capture(build,'desktop-title');
@@ -126,6 +132,7 @@ async function exercise(build) {
   await phase('help');
   const help = await js('document.querySelector(".help-content").innerText');
   assert.match(help,/梅の選果とは/);
+  if (build === "restored") assert.match(help,/出荷規格.*ローカルストレージ/s);
   assert.match(help,/高得点を目指そう！/);
   const back = await point('[data-action=title]');
   const body = await point('.help-content');
@@ -203,6 +210,7 @@ async function exercise(build) {
   await phase('result');
   const result=await js('[...document.querySelectorAll(".stats dd")].map(e=>e.textContent)');
   assert.equal(result[0],'75');
+  if (build === 'restored') await checkShare('30秒モードで75点');
   assert.equal(await js('localStorage.getItem("umesort.best.v1")'),'75');
   await capture(build,'mobile-result');
   await click('[data-action=start]');
@@ -234,6 +242,7 @@ async function exercise(build) {
     await phase('paused');
     await click('[data-action=finish]');
     await phase('result');
+    await checkShare('無制限モードで100点');
     assert.equal(await js('document.querySelector("#result-score").textContent'), '100');
     assert.equal(await js('localStorage.getItem("umesort.best.v1")'),'75');
     await click('[data-action=unlimited]');
