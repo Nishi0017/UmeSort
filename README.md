@@ -22,3 +22,7 @@ npm run build
 以降は `main` に push するたびに、Node.js 24 で `npm ci`、`npm test`、`npm run build` を実行し、成功したビルドの `dist/` を公開します。手動で更新する場合は **Actions → Deploy to GitHub Pages → Run workflow** で `main` を選びます。
 
 Vite の `base: './'` により、リポジトリ配下でもアセットを読み込めます。
+
+## BGM・効果音
+
+`src/audio.ts` の楽曲と効果音は UmeSort 用に作成したオリジナルで、Web Audio API で合成します。外部の楽曲・録音・音源素材は使用していません。ゲームの公開にあたり音源の利用料や第三者へのクレジット表記は不要です。

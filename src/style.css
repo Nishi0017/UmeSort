@@ -123,6 +123,22 @@ button:disabled {
 #time.urgent {
   color: #ffac90;
 }
+#sound {
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+}
+#sound[aria-pressed="false"] .waves,
+#sound[aria-pressed="true"] .muted {
+  display: none;
+}
+@media (max-width: 360px) {
+  .wordmark > span:last-child { display: none; }
+}
+@media (max-width: 420px) {
+  .hud { gap: 8px; }
+}
+#sound,
 #pause {
   background: #39382a;
   border: 1px solid #aa96765e;

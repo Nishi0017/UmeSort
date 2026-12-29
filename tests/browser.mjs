@@ -94,6 +94,13 @@ async function exercise(build) {
   await capture(build,'desktop-title');
   await click('[data-action=start]');
   await phase('play');
+  if (build === 'restored') {
+    await until(() => js('window.peak() > .001'), 'BGM output');
+    await click('#sound');
+    await wait(200);
+    assert.equal(await js('window.peak()'), 0);
+    assert.equal(await js('localStorage.getItem("umesort.muted.v1")'), '1');
+  }
   let fruit = await point('#stage');
   await pointer('down',fruit);
   await gesture('lift');
@@ -110,6 +117,11 @@ async function exercise(build) {
     assert.equal(await js('document.querySelectorAll(".ring-label").length'),6);
   }
   await open(build,390,844,true);
+  if (build === 'restored') {
+    assert.equal(await js('document.querySelector("#sound").ariaPressed'), 'false');
+    await click('#sound');
+    await until(() => js('window.peak() > .0001'), 'touch sound effect');
+  }
   await click('[data-action=help]');
   await phase('help');
   const help = await js('document.querySelector(".help-content").innerText');
@@ -183,8 +195,10 @@ async function exercise(build) {
   const remaining=await js('document.querySelector("#time").value');
   await wait(180);
   assert.equal(await js('document.querySelector("#time").value'),remaining);
+  if (build === 'restored') assert.equal(await js('window.peak()'), 0);
   await click('[data-action=resume]');
   await phase('play');
+  if (build === 'restored') await until(() => js('window.peak() > .001'), 'BGM resumes');
   await js('window.testTimeOffset += 31000');
   await phase('result');
   const result=await js('[...document.querySelectorAll(".stats dd")].map(e=>e.textContent)');
@@ -213,6 +227,22 @@ try {
   await send('Runtime.enable');
   await send('Network.enable');
   await send('Page.addScriptToEvaluateOnNewDocument',{source:`{
+    // Tap the mixed Web Audio signal without changing the audible output.
+    const connect = GainNode.prototype.connect;
+    let meter;
+    GainNode.prototype.connect = function(target, ...args) {
+      if (target === this.context.destination) {
+        meter ??= this.context.createAnalyser();
+        connect.call(this, meter);
+      }
+      return connect.call(this, target, ...args);
+    };
+    window.peak = () => {
+      if (!meter) return 0;
+      const samples = new Float32Array(meter.fftSize);
+      meter.getFloatTimeDomainData(samples);
+      return Math.max(...samples);
+    };
     const original = Math.random;
     Math.random = () => .55;
     window.testTimeOffset = 0;

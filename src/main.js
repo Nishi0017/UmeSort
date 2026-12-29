@@ -1,3 +1,4 @@
+import { createAudio } from "./audio.ts";
 import { MathUtils, Vector3 } from "three";
 import "./style.css";
 import { grades } from "./config.js";
@@ -36,6 +37,7 @@ function runGame() {
     noticeUntil = 0,
     worldX = new Vector3(1, 0, 0),
     worldY = new Vector3(0, 1, 0);
+  const sound = createAudio(document.querySelector("#sound"), () => 30000 + performance.now() - deadline);
   view.renderer.domElement.addEventListener(`webglcontextlost`, (t) => {
     t.preventDefault();
     (phase === `play` || phase === `countdown`) && pauseGame();
@@ -50,6 +52,8 @@ function runGame() {
     return `<button class="action${n ? ` primary` : ``}" data-action="${t}">${e}</button>`;
   }
   function setPhase(t) {
+    if (t === "play") sound.play(30000 + performance.now() - deadline);
+    else sound.stop();
     phase = t;
     document.body.dataset.phase = t;
     pauseButton.disabled = t !== `play` && t !== `countdown`;
@@ -111,6 +115,7 @@ function runGame() {
     timeBar.style.transform = `scaleX(${t})`;
   }
   function start() {
+    sound.unlock();
     let e = performance.now();
     cancelDrag();
     round = newRound();
@@ -120,6 +125,7 @@ function runGame() {
     feedback.value = ``;
     spawn(e);
     setPhase(`countdown`);
+    sound.effect("count");
     deadline = e + 3e3;
     updateHud(3e4);
     overlay.classList.remove(`cover`);
@@ -137,6 +143,7 @@ function runGame() {
       ));
   }
   function resume() {
+    sound.unlock();
     deadline = performance.now() + remaining;
     setPhase(resumePhase);
     resumePhase === `play`
@@ -172,7 +179,7 @@ function runGame() {
   });
   pauseButton.addEventListener(`click`, pauseGame);
   document.addEventListener(`visibilitychange`, () => {
-    document.hidden && pauseGame();
+    if (document.hidden) { pauseGame(); sound.stop(); }
   });
   window.addEventListener(`blur`, pauseGame);
   document.addEventListener(`keydown`, (t) => {
@@ -251,11 +258,18 @@ function runGame() {
         ((m = stopRingAtContact(f.x, d.x, p)), (f.x = m.position)));
     let b = view.project(1, 0, 0).x - view.project(0, 0, 0).x,
       x = m.contact < 0 || !e.moved || o < 1 ? 0 : Math.abs(d.x - f.x) * b;
-    stage.dataset.ringBlocked = String(m.contact >= 0 || y.contact >= 0);
+    const blocked = m.contact >= 0 || y.contact >= 0;
+    if (blocked && e.moved && o === 1 && !e.wasBlocked && x < 32 && t - e.lastContact > 180) {
+      sound.effect("contact");
+      e.lastContact = t;
+    }
+    e.wasBlocked = blocked;
+    stage.dataset.ringBlocked = String(blocked);
     x >= 32 &&
       !bruised &&
       ((bruised = !0),
       stainFruit(round),
+      sound.effect("bruise"),
       fruit.bruise(m.contact),
       cue(`打ち身 −25`, `bad`));
     n.material.emissive.setHex(x >= 12 ? 7551765 : 0);
@@ -284,6 +298,7 @@ function runGame() {
         n = view.onTable(e.x, e.y - view.ringGripOffset(drag.index, !1)),
         r = view.resolvePlacement(drag.index, n);
       r && (view.rings[drag.index].parked = r);
+      sound.effect("place");
     }
     let a = -1;
     !r &&
@@ -302,18 +317,25 @@ function runGame() {
       };
       fruit.mesh.position.copy(c);
       const t = sortFruit(round, fruit.shape.diameter, a);
+      sound.effect(t ? "correct" : "wrong");
       cue(t ? `正解 +100` : `サイズ違い −100`, t ? `ok` : `bad`);
     }
   }
   function frame(t) {
     if ((requestAnimationFrame(frame), phase === `countdown`)) {
       let e = deadline - t;
-      if (e <= 0) ((deadline += 3e4), setPhase(`play`), panel(``));
+      if (e <= 0) {
+        deadline += 3e4;
+        setPhase("play");
+        sound.effect("begin");
+        panel("");
+      }
       else {
         let t = String(Math.ceil(e / 1e3));
-        overlay.firstElementChild?.textContent !== t &&
-          overlay.firstElementChild &&
-          (overlay.firstElementChild.textContent = t);
+        if (overlay.firstElementChild && overlay.firstElementChild.textContent !== t) {
+          if (overlay.firstElementChild.textContent) sound.effect("count");
+          overlay.firstElementChild.textContent = t;
+        }
       }
     }
     if (phase === `play`) {
@@ -322,6 +344,7 @@ function runGame() {
         ? (function () {
             cancelDrag();
             setPhase(`result`);
+            sound.effect("finish");
             updateHud(0);
             feedback.value = ``;
             guestRecord = Math.max(
@@ -339,6 +362,7 @@ function runGame() {
           })()
         : updateHud(e);
     }
+    sound.update();
     drag?.kind === `ring` && !drag.gripAimReady && placeRing(drag, t);
     for (let [e, n] of settling) {
       let { model: r, parked: i } = view.rings[e],
@@ -405,6 +429,7 @@ function runGame() {
       fruit.mesh.position.y = 51;
       born = performance.now() - 200;
       fruit.mesh.scale.setScalar(1);
+      sound.effect("lift");
       stage.dataset.gesture = `lift`;
       hint.textContent = `下の箱の上で指を離す`;
       hint.hidden = !1;
@@ -431,8 +456,10 @@ function runGame() {
           pointerX: i.x,
           pointerY: i.y,
           gripAimReady: !1,
+          lastContact: -Infinity,
           measurement: measureMesh(fruit.mesh.geometry, fruit.mesh.quaternion),
         };
+        sound.effect("ring");
         stage.dataset.gesture = `measure`;
         view.updateRingLabel(e, !0);
         hint.textContent = `左右から横へ通す • 離した場所に置く`;
